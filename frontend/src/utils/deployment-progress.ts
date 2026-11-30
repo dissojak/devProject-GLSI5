@@ -7,8 +7,10 @@ interface MonitoringLike {
   components: readonly { health: string }[];
 }
 
+const DEPLOYED_STATUSES: readonly string[] = ["APPLIED", "RUNNING", "DEGRADED"];
+
 export function hasAppliedDeployment(attempts: readonly AttemptLike[]): boolean {
-  return attempts.some((attempt) => attempt.status === "APPLIED");
+  return attempts.some((attempt) => DEPLOYED_STATUSES.includes(attempt.status));
 }
 
 export function isDeploymentHealthy(result: MonitoringLike | undefined): boolean {

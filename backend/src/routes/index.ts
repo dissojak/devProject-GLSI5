@@ -88,6 +88,26 @@ import {
 import {
   createKubernetesDeploymentRouter,
 } from './kubernetes-deployment.routes.js';
+import {
+  createMinikubeClusterGuard,
+  createRemoteClusterGuard,
+} from '../services/kubernetes-cluster/cluster-guard.js';
+import {
+  createPortForwardManager,
+} from '../services/kubernetes-port-forward/port-forward.manager.js';
+import {
+  createWorkloadReadiness,
+} from '../services/kubernetes-rollout/workload-readiness.js';
+import {
+  createWorkloadInspector,
+} from '../services/kubernetes-rollout/workload-inspector.js';
+import {
+  createKubernetesRolloutService,
+} from '../services/kubernetes-rollout/kubernetes-rollout.service.js';
+import {
+  createKubernetesRolloutRouter,
+} from './kubernetes-rollout.routes.js';
+import type { Logger } from 'pino';
 import { createDockerfileProposalsRouter } from './dockerfile-proposals.routes.js';
 import { createDockerfileProposalService } from '../services/dockerfile-proposals/dockerfile-proposals.service.js';
 import {
@@ -153,7 +173,7 @@ import {
  *
  * No business logic or database queries.
  */
-export function createApiRouter(): Router {
+export function createApiRouter(logger?: Logger): Router {
   const env = getEnv();
 
   // Repositories
@@ -397,10 +417,12 @@ router.use(
   };
   
   if (env.nodeEnv === 'development') {
+    const kube = env.kubernetes;
+
     const kubectlDeployment =
       createKubectlDeploymentClient({
-        context: 'minikube',
-        namespace: 'deploymentplanner-dev',
+        context: kube.context,
+        namespace: kube.namespace,
       });
 
     const kubernetesDeploymentService =
@@ -410,8 +432,8 @@ router.use(
 
     const historyService =
       createKubernetesDeploymentHistoryService({
-        cluster: 'minikube',
-        namespace: 'deploymentplanner-dev',
+        cluster: kube.context,
+        namespace: kube.namespace,
       });
 
     const recordedDeploymentService =
@@ -432,6 +454,41 @@ router.use(
       '/projects',
       createKubernetesDeploymentHistoryRouter(
         historyService,
+        requireAuth,
+      ),
+    );
+
+    // Automated pipeline: cluster -> namespace -> apply -> Ready -> URL.
+    // ONE port-forward manager per backend process, injected (no singleton).
+    const portForwards = createPortForwardManager({
+      context: kube.context,
+      namespace: kube.namespace,
+      urlHost: kube.appUrlHost,
+      maxSessions: kube.portForwardMax,
+    });
+
+    // Children never outlive the backend (server.ts exits via process.exit).
+    process.once('exit', () => portForwards.stopAll());
+
+    const rolloutService = createKubernetesRolloutService({
+      deployment: kubernetesDeploymentService,
+      history: historyService,
+      cluster: kube.clusterProvider === 'minikube'
+        ? createMinikubeClusterGuard({ profile: kube.minikubeProfile, context: kube.context })
+        : createRemoteClusterGuard(kube.context),
+      readiness: createWorkloadReadiness(kubectlDeployment),
+      inspector: createWorkloadInspector(kubectlDeployment),
+      portForwards,
+      exposeApplications: kube.portForwardEnabled,
+      onBackgroundError: (err) => logger?.warn({ err }, 'kubernetes deployment pipeline failed'),
+    });
+
+    // Mounted AFTER the history router: /deployments/history must win over
+    // /deployments/:deploymentId.
+    router.use(
+      '/projects',
+      createKubernetesRolloutRouter(
+        rolloutService,
         requireAuth,
       ),
     );

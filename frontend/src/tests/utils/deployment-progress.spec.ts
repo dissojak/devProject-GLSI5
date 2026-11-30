@@ -6,6 +6,9 @@ describe("deployment progress", () => {
     expect(hasAppliedDeployment([{ status: "FAILED" }, { status: "APPLIED" }])).toBe(true);
     expect(hasAppliedDeployment([{ status: "STARTED" }, { status: "FAILED" }])).toBe(false);
     expect(hasAppliedDeployment([])).toBe(false);
+    expect(hasAppliedDeployment([{ status: "RUNNING" }])).toBe(true);
+    expect(hasAppliedDeployment([{ status: "DEGRADED" }])).toBe(true);
+    expect(hasAppliedDeployment([{ status: "WAITING_FOR_READY" }])).toBe(false);
   });
 
   it("is healthy only when the cluster answers and every component is healthy", () => {

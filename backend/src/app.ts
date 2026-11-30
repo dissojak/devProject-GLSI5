@@ -45,7 +45,7 @@ export function createApp(logger: Logger): Express {
   app.use(cookieParser(env.sessionSecret));
 
   // API (composition lives in routes/index.ts)
-  app.use('/api/v1', createApiRouter());
+  app.use('/api/v1', createApiRouter(logger));
 
   // Health
   app.use(healthRouter);

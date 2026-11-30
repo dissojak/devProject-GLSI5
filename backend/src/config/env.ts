@@ -8,6 +8,9 @@ import { z } from 'zod';
 
 const ENV_NODE_ENV = ['development', 'test', 'production'] as const;
 const ENV_LOG_LEVEL = ['debug', 'info', 'warn', 'error'] as const;
+const ENV_KUBE_CLUSTER_PROVIDER = ['minikube', 'remote'] as const;
+const DNS_LABEL = /^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/;
+const KUBE_CONTEXT_NAME = /^[A-Za-z0-9._@:/-]{1,253}$/;
 
 const RawEnvSchema = z.object({
   NODE_ENV: z.enum(ENV_NODE_ENV).default('development'),
@@ -52,6 +55,15 @@ const RawEnvSchema = z.object({
     .string()
     .trim()
     .url('N8N_AI_PLAN_WEBHOOK_URL must be a valid URL'),
+  // Kubernetes deployment target (development deploy pipeline).
+  KUBE_CLUSTER_PROVIDER: z.enum(ENV_KUBE_CLUSTER_PROVIDER).default('minikube'),
+  KUBE_CONTEXT: z.string().trim().regex(KUBE_CONTEXT_NAME, 'KUBE_CONTEXT must be a kubectl context name').default('minikube'),
+  KUBE_MINIKUBE_PROFILE: z.string().trim().regex(KUBE_CONTEXT_NAME, 'KUBE_MINIKUBE_PROFILE must be a profile name').default('minikube'),
+  KUBE_NAMESPACE: z.string().trim().max(63).regex(DNS_LABEL, 'KUBE_NAMESPACE must be a DNS label').default('deploymentplanner-dev'),
+  // Port-forward URLs only work when the browser runs on the backend's machine.
+  KUBE_PORT_FORWARD_ENABLED: z.enum(['true', 'false']).default('true'),
+  KUBE_APP_URL_HOST: z.string().trim().regex(/^[A-Za-z0-9.-]{1,253}$/, 'KUBE_APP_URL_HOST must be a hostname').default('localhost'),
+  KUBE_PORT_FORWARD_MAX: z.coerce.number().int().min(1).max(50).default(10),
 });
 
 export type Env = {
@@ -72,6 +84,15 @@ export type Env = {
   n8nAiAuditWebhookUrl: string;
   n8nDeploymentWebhookUrl: string;
   n8nAiPlanWebhookUrl: string;
+  kubernetes: {
+    clusterProvider: (typeof ENV_KUBE_CLUSTER_PROVIDER)[number];
+    context: string;
+    minikubeProfile: string;
+    namespace: string;
+    portForwardEnabled: boolean;
+    appUrlHost: string;
+    portForwardMax: number;
+  };
 };
 
 let cachedEnv: Env | undefined;
@@ -139,6 +160,15 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     n8nAiAuditWebhookUrl: parsed.data.N8N_AI_AUDIT_WEBHOOK_URL,
     n8nDeploymentWebhookUrl: parsed.data.N8N_DEPLOYMENT_WEBHOOK_URL ?? '',
     n8nAiPlanWebhookUrl: parsed.data.N8N_AI_PLAN_WEBHOOK_URL,
+    kubernetes: {
+      clusterProvider: parsed.data.KUBE_CLUSTER_PROVIDER,
+      context: parsed.data.KUBE_CONTEXT,
+      minikubeProfile: parsed.data.KUBE_MINIKUBE_PROFILE,
+      namespace: parsed.data.KUBE_NAMESPACE,
+      portForwardEnabled: parsed.data.KUBE_PORT_FORWARD_ENABLED === 'true',
+      appUrlHost: parsed.data.KUBE_APP_URL_HOST,
+      portForwardMax: parsed.data.KUBE_PORT_FORWARD_MAX,
+    },
   };
 }
 

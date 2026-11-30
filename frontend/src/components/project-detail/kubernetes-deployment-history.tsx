@@ -7,35 +7,18 @@ import { Button } from "@/shared/button";
 
 import {
   useListKubernetesDeploymentHistoryQuery,
-  type KubernetesAttemptStatus,
 } from "@/store/kubernetes-deployment-history-api";
+
+import {
+  ROLLOUT_STATUS,
+  ROLLOUT_TONE_CLASSES,
+} from "@/data/kubernetes-rollout";
 
 interface KubernetesDeploymentHistoryProps {
   projectId: string;
   planId: string;
   approved: boolean;
 }
-
-const STATUS_LABELS: Record<
-  KubernetesAttemptStatus,
-  string
-> = {
-  STARTED: "In progress",
-  APPLIED: "Applied",
-  FAILED: "Failed",
-};
-
-const STATUS_CLASSES: Record<
-  KubernetesAttemptStatus,
-  string
-> = {
-  STARTED:
-    "border-champagne/40 bg-champagne/10 text-champagne",
-  APPLIED:
-    "border-mint/40 bg-mint/10 text-mint",
-  FAILED:
-    "border-crimson/40 bg-crimson/10 text-crimson",
-};
 
 function formatDate(value?: string): string {
   if (!value) {
@@ -160,10 +143,10 @@ export function KubernetesDeploymentHistory({
                 <span
                   className={
                     "rounded-full border px-3 py-1 text-label-sm " +
-                    STATUS_CLASSES[attempt.status]
+                    ROLLOUT_TONE_CLASSES[ROLLOUT_STATUS[attempt.status].tone]
                   }
                 >
-                  {STATUS_LABELS[attempt.status]}
+                  {ROLLOUT_STATUS[attempt.status].label}
                 </span>
               </div>
 

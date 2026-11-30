@@ -22,7 +22,12 @@ import {
 
 import {
   buildKubernetesManifests,
+  type ManifestOutput,
 } from '../kubernetes-manifests/kubernetes-manifest.builder.js';
+
+import type {
+  PlanComponent,
+} from '../../models/entities/deployment-plan.model.js';
 
 import type {
   KubectlDeploymentClient,
@@ -35,6 +40,19 @@ export interface DeploymentResult {
   planVersion: number;
   appliedAt: string;
   output: string;
+  /** The approved manifest set that was applied (resource names, kinds). */
+  manifests: ManifestOutput[];
+  /** The approved plan components (types/ports drive URL exposure). */
+  components: PlanComponent[];
+}
+
+export type DeploymentPhase =
+  | 'PREPARING_NAMESPACE'
+  | 'VALIDATING_MANIFESTS'
+  | 'DEPLOYING';
+
+export interface DeploymentHooks {
+  onPhase?(phase: DeploymentPhase): Promise<void>;
 }
 
 export function createKubernetesDeploymentService(
@@ -47,6 +65,7 @@ export function createKubernetesDeploymentService(
     userId: string,
     projectId: string,
     planId: string,
+    hooks: DeploymentHooks = {},
   ): Promise<DeploymentResult> {
     const project = await projects.findByIdForOwner(
       projectId,
@@ -124,14 +143,10 @@ export function createKubernetesDeploymentService(
       }
     }
 
-    const namespaceReady =
-      await kubectl.namespaceExists();
+    await hooks.onPhase?.('PREPARING_NAMESPACE');
+    await kubectl.ensureNamespace();
 
-    if (!namespaceReady) {
-      throw new ConflictError(
-        'The deployment namespace is unavailable',
-      );
-    }
+    await hooks.onPhase?.('VALIDATING_MANIFESTS');
 
     const manifestContent = expected
       .map((file) => file.content.trim())
@@ -147,6 +162,8 @@ export function createKubernetesDeploymentService(
       );
     }
 
+    await hooks.onPhase?.('DEPLOYING');
+
     const applied = await kubectl.apply(
       manifestContent,
     );
@@ -159,11 +176,13 @@ export function createKubernetesDeploymentService(
 
     return {
       status: 'APPLIED',
-      context: 'minikube',
-      namespace: 'deploymentplanner-dev',
+      context: kubectl.target.context,
+      namespace: kubectl.target.namespace,
       planVersion: plan.version,
       appliedAt: new Date().toISOString(),
       output: applied.output,
+      manifests: expected,
+      components: plan.components,
     };
   }
 

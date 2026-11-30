@@ -3,10 +3,9 @@ import {
   apiSlice,
 } from "@/store/api";
 
-export type KubernetesAttemptStatus =
-  | "STARTED"
-  | "APPLIED"
-  | "FAILED";
+import type { KubernetesRolloutStatus } from "@/types/kubernetes-rollout";
+
+export type KubernetesAttemptStatus = KubernetesRolloutStatus;
 
 export interface KubernetesDeploymentAttempt {
   id: string;
