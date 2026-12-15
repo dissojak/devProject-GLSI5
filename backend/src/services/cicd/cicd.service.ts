@@ -20,11 +20,12 @@ const WORKFLOW_PATH =
   '.github/workflows/build-images.yml';
 
 function normalizedPath(value: string): string {
-  const path = value
+  let path = value
     .replace(/\\/g, '/')
     .replace(/^\.\//, '')
     .replace(/\/$/, '');
 
+  if (path === '.') path = '';
   if (
     path.startsWith('/') ||
     path.split('/').some((segment) => segment === '..') ||
