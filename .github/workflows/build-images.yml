@@ -32,7 +32,7 @@ jobs:
           context: ./backend
           file: ./backend/Dockerfile
           push: true
-          tags: ghcr.io/dissojak/devproject-glsi5-backend:plan-v1
+          tags: ghcr.io/dissojak/devproject-glsi5-backend:plan-v2
           provenance: true
 
   build-2-frontend:
@@ -56,6 +56,6 @@ jobs:
           context: ./frontend
           file: ./frontend/Dockerfile
           push: true
-          tags: ghcr.io/dissojak/devproject-glsi5-frontend:plan-v1
+          tags: ghcr.io/dissojak/devproject-glsi5-frontend:plan-v2
           provenance: true
 
